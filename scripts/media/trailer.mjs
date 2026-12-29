@@ -27,17 +27,17 @@ const WALK = 'KeyW', RIGHT = 'KeyD';
 // jitter. Aim with --aim: what a turn faces depends on the scan.
 const DECK = 'record-player-table-1m5-crop.spz', LIVING = 'sam-living-room-2m-crop.spz';
 const CLIPS = [
-  { name: 'title', scan: DECK, title: true, frames: [0, 170] },
-  { name: 'turntable', scan: DECK, frames: [0, 95],                           // hops onto the record player
+  { name: 'title', scan: DECK, title: true, frames: [0, 190] },
+  { name: 'turntable', scan: DECK, frames: [0, 104],                          // hops onto the record player
     route: [{ place: [-0.3, 2.02, 0.45], turn: 5.3 }, { keys: [], s: 0.4 }, { keys: [WALK], s: 0.4 }, { keys: [WALK], s: 0.8, jump: true }, { keys: [WALK], s: 0.9 }, { keys: [], s: 1 }] },
-  { name: 'speaker', scan: DECK, frames: [0, 130], poster: 118,               // climbs the speaker, under the records
+  { name: 'speaker', scan: DECK, frames: [0, 108], poster: 100,               // climbs the speaker, under the records
     route: [{ place: [-0.2, 2.02, 0.8], turn: 4.71 }, { keys: [], s: 0.4 }, { keys: [WALK], s: 0.2 }, { keys: [WALK], s: 0.8, jump: true }, { keys: [WALK], untilOnTop: 6 }, { keys: [], s: 2 }] },
   { name: 'magazines', scan: LIVING, frames: [0, 105],                        // round the magazines on the coffee table
     route: [{ place: [-1.0, 1.3, -0.4], turn: 4.71 }, { keys: [], s: 0.4 }, { keys: [RIGHT], s: 2.2 }, { keys: [], s: 1.2 }] },
   { name: 'sofa', scan: LIVING, frames: [0, 110],                             // along the sofa, past the cushions
     route: [{ place: [1.4, 1.4, -1.5], turn: 3.4 }, { keys: [], s: 0.4 }, { keys: [WALK], s: 3 }, { keys: [], s: 0.6 }] },
-  { name: 'bulldozer', scan: 'kitchen-crop.spz', frames: [12, 127],           // climbs on, and stops on top
-    route: [{ keys: [], s: 0.5 }, { turn: 20 }, { keys: [WALK], s: 0.6 }, { keys: [WALK], s: 0.8, jump: true }, { keys: [WALK], untilOnTop: 6 }, { keys: [], s: 1.5 }] },
+  { name: 'bulldozer', scan: 'kitchen-crop.spz', frames: [15, 119],           // climbs on, and stops on top
+    route: [{ keys: [], s: 0.5 }, { turn: -100 }, { keys: [WALK], s: 0.5 }, { keys: [WALK], s: 0.8, jump: true }, { keys: [WALK], untilOnTop: 6 }, { keys: [], s: 1.5 }] },
 ];
 const FADE = 0.33; // seconds of crossfade between clips
 
