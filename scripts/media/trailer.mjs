@@ -2,7 +2,7 @@
 // with short crossfades (CLAUDE.md, "Making media"). Needs the dev server and ffmpeg.
 //
 //   node scripts/media/trailer.mjs                  capture every clip, then cut the trailer
-//   node scripts/media/trailer.mjs --clip bulldozer capture one clip again (then cut)
+//   node scripts/media/trailer.mjs --clip bulldozer capture one clip again (or several: a,b), then cut
 //   node scripts/media/trailer.mjs --cut            cut again from the clips already captured
 //   node scripts/media/trailer.mjs --aim <scan> '<segments>' <turn,turn,...>
 //       try each camera turn before the segments and report whether the figurine climbs:
@@ -11,13 +11,14 @@
 // Writes media-out/trailer/: one folder of frames per clip, trailer-web.mp4 (for a page),
 // trailer-master.mp4 (higher quality) and trailer-poster.jpg.
 
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { FPS, H, W, ffmpeg, needFfmpeg, open, pool } from './capture.mjs';
 
 const OUT = 'media-out/trailer';
-const WALK = 'KeyW', RIGHT = 'KeyD';
+const WALK = 'KeyW', LEFT = 'KeyA', RIGHT = 'KeyD';
 
-// Each clip: the scan, the route, and the frames of it that go in the trailer.
+// Each clip: the scan and its route. The cut keeps its longest stretch of movement
+// (`moving`), so every clip opens and closes on the move; `max` caps its length in seconds.
 // A route is a list of segments, run in order:
 //   { keys, s, jump? }        hold the keys for s seconds (jump on the first frame), every frame shot
 //   { place, turn }           stand the figurine there, seen from `turn` radians round it (capture.mjs; not shot)
@@ -26,19 +27,23 @@ const WALK = 'KeyW', RIGHT = 'KeyD';
 // Walk, don't run (no ShiftLeft): at a run the figurine's sway and the scan's bumps read as
 // jitter. Aim with --aim: what a turn faces depends on the scan.
 const DECK = 'record-player-table-1m5-crop.spz', LIVING = 'sam-living-room-2m-crop.spz';
+/** Walk up to something, jump at it and climb it, and walk on over the top. */
+const climbFrom = (place, turn, over = 15) => [{ place, turn }, { keys: [WALK], s: 0.33 }, { keys: [WALK], s: 0.5, jump: true }, { keys: [WALK], untilOnTop: over }];
 const CLIPS = [
-  { name: 'title', scan: DECK, title: true, frames: [0, 190] },
-  { name: 'turntable', scan: DECK, frames: [0, 104],                          // hops onto the record player
-    route: [{ place: [-0.3, 2.02, 0.45], turn: 5.3 }, { keys: [], s: 0.4 }, { keys: [WALK], s: 0.4 }, { keys: [WALK], s: 0.8, jump: true }, { keys: [WALK], s: 0.9 }, { keys: [], s: 1 }] },
-  { name: 'speaker', scan: DECK, frames: [0, 108], poster: 100,               // climbs the speaker, under the records
-    route: [{ place: [-0.2, 2.02, 0.8], turn: 4.71 }, { keys: [], s: 0.4 }, { keys: [WALK], s: 0.2 }, { keys: [WALK], s: 0.8, jump: true }, { keys: [WALK], untilOnTop: 6 }, { keys: [], s: 2 }] },
-  { name: 'magazines', scan: LIVING, frames: [0, 105],                        // round the magazines on the coffee table
-    route: [{ place: [-1.0, 1.3, -0.4], turn: 4.71 }, { keys: [], s: 0.4 }, { keys: [RIGHT], s: 2.2 }, { keys: [], s: 1.2 }] },
-  { name: 'sofa', scan: LIVING, frames: [0, 110],                             // along the sofa, past the cushions
-    route: [{ place: [1.4, 1.4, -1.5], turn: 3.4 }, { keys: [], s: 0.4 }, { keys: [WALK], s: 3 }, { keys: [], s: 0.6 }] },
-  { name: 'bulldozer', scan: 'kitchen-crop.spz', frames: [15, 119],           // climbs on, and stops on top
-    route: [{ keys: [], s: 0.5 }, { turn: -100 }, { keys: [WALK], s: 0.5 }, { keys: [WALK], s: 0.8, jump: true }, { keys: [WALK], untilOnTop: 6 }, { keys: [], s: 1.5 }] },
+  { name: 'title', scan: DECK, title: true,                     // the room arrives, and it hops onto the record player
+    route: [{ keys: [LEFT], s: 0.2 }, { keys: [LEFT], s: 0.8, jump: true }, { keys: [LEFT], s: 0.5 }] },
+  { name: 'sideboard', scan: DECK, route: climbFrom([-0.9, 0, -1.6], 4.4) },          // floor to the top, by the record player
+  { name: 'magazines', scan: LIVING,                            // over the magazines on the coffee table
+    route: [{ place: [-1.0, 1.3, -0.4], turn: 4.71 }, { keys: [RIGHT], s: 0.7 }, { keys: [RIGHT], s: 1.5, jump: true }] },
+  { name: 'sofa', scan: LIVING, route: climbFrom([0.4, 0.03, -2.1], 4.77) },          // rug, seat, cushion, back
+  { name: 'counter', scan: 'counter-crop.spz', route: climbFrom([0.04, 0.9, -0.27], 6.67) },  // up the potted plant
+  { name: 'bulldozer', scan: 'kitchen-crop.spz',
+    route: [{ keys: [], s: 0.5 }, { turn: -100 }, ...climbFrom(null, 0).slice(1)] },
+  { name: 'plants', scan: LIVING, route: climbFrom([-1.1, 0.03, -3.68], 0.7) },       // up the plant stand
+  { name: 'records', scan: DECK, poster: 75,                    // off the record player, up the wall of records
+    route: [...climbFrom([0.1, 2.3, -0.4], 4.5).slice(0, 3), { keys: [WALK], s: 3.4 }] },
 ];
+const SET_OFF = 0.6;  // how much of the room has arrived when the figurine moves
 const FADE = 0.33; // seconds of crossfade between clips
 
 /** Run a route's segments, shooting each frame (`capture`: false for --aim). */
@@ -61,19 +66,44 @@ async function runRoute(g, route, { capture = true, onFrame = null } = {}) {
   }
 }
 
+const motionFile = (clip) => `${OUT}/${clip.name}/motion.json`;
+const STILL = 0.15; // room units a second: slower than this is standing (a walk is over 1)
+const PAUSE = 3;     // frames: standing for longer than this is a stop
+
+/** The frames of a clip to use: its longest stretch of movement, so the figurine is never seen
+ *  waiting (it stands for a third of a second after hauling itself over an edge). A frame or two
+ *  of standing, as it lands, is not a stop. The title is used whole. */
+function moving(clip, frames) {
+  if (clip.title) return { a: 0, b: frames - 1 };
+  const at = JSON.parse(readFileSync(motionFile(clip)));
+  let best = { a: 0, b: 0 }, a = -1, last = -1;
+  for (let i = 1; i < at.length; i++) {
+    if (Math.hypot(...at[i].map((v, k) => v - at[i - 1][k])) * FPS <= STILL) continue;
+    if (a < 0 || i - last > PAUSE) a = i;
+    last = i;
+    if (last - a > best.b - best.a) best = { a, b: last };
+  }
+  return { a: best.a, b: Math.min(best.b, best.a + Math.round((clip.max ?? Infinity) * FPS) - 1) };
+}
+
 async function captureClip(clip) {
   const g = await open(clip.scan, { outDir: `${OUT}/${clip.name}`, title: clip.title });
   try {
-    if (clip.title) await captureTitle(g);
-    else { await g.ready(); await g.hideUI(); await runRoute(g, clip.route); }
+    if (clip.title) await captureTitle(g, clip.route);
+    else {
+      await g.ready(); await g.hideUI();
+      const at = [];
+      await runRoute(g, clip.route, { onFrame: (d) => at.push([d.px, d.py, d.pz]) });
+      writeFileSync(motionFile(clip), JSON.stringify(at));
+    }
     console.log(`${clip.name}: ${g.frames()} frames`);
   } finally { await g.close(); }
 }
 
 /** The title screen, Begin pressed, then the room arriving. The scan usually loads before
  *  the title could be held, so the game is paused as soon as it is ready and the title is
- *  shot over that still frame. */
-async function captureTitle(g) {
+ *  shot over that still frame. The figurine sets off as the last of the room arrives. */
+async function captureTitle(g, route) {
   await g.page.waitForFunction(() => window.__wwReady === true && window.__step, undefined, { timeout: 120000 });
   await g.pause();
   for (let i = 0; i < 48; i++) await g.shot();
@@ -85,14 +115,16 @@ async function captureTitle(g) {
   await g.page.mouse.move(W - 1, H - 1);
   let d, waited = 0;
   while ((d = await g.dbg()).reveal === 0 && waited++ < 3000) await g.play([], 1 / FPS, { capture: false });
-  for (let n = 0; (d = await g.dbg()).reveal < 1 && n < 600; n++) await g.play([], 1 / FPS);
-  await g.play([], 1.0);
+  for (let n = 0; (d = await g.dbg()).reveal < SET_OFF && n < 600; n++) await g.play([], 1 / FPS);
+  await g.hideUI();
+  await runRoute(g, route);
 }
 
 /** Cut the trailer from the captured clips: each clip's frames, crossfaded into the next. */
 function cut() {
   const segs = CLIPS.map((c) => {
-    const seg = `${OUT}/${c.name}.mp4`, [a, b] = c.frames;
+    const seg = `${OUT}/${c.name}.mp4`, { a, b } = moving(c, readdirSync(`${OUT}/${c.name}`).filter((f) => f.endsWith('.jpg')).length);
+    console.log(`${c.name}: frames ${a} to ${b} (${((b - a + 1) / FPS).toFixed(1)} s)`);
     ffmpeg(['-framerate', String(FPS), '-start_number', String(a), '-i', `${OUT}/${c.name}/%05d.jpg`, '-frames:v', String(b - a + 1),
       '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '16', seg]);
     return { seg, dur: (b - a + 1) / FPS };
@@ -136,7 +168,7 @@ if (args.includes('--aim')) {
 } else {
   if (!args.includes('--cut')) {
     const only = arg('--clip');
-    const clips = only ? CLIPS.filter((c) => c.name === only) : CLIPS;
+    const clips = only ? CLIPS.filter((c) => only.split(',').includes(c.name)) : CLIPS;
     if (!clips.length) { console.error(`no clip "${only}": ${CLIPS.map((c) => c.name).join(', ')}`); process.exit(1); }
     await pool(clips.map((c) => () => captureClip(c)));
   }
