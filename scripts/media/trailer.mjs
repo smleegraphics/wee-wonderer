@@ -65,7 +65,7 @@ async function captureClip(clip) {
   const g = await open(clip.scan, { outDir: `${OUT}/${clip.name}`, title: clip.title });
   try {
     if (clip.title) await captureTitle(g);
-    else { await g.ready(); await runRoute(g, clip.route); }
+    else { await g.ready(); await g.hideUI(); await runRoute(g, clip.route); }
     console.log(`${clip.name}: ${g.frames()} frames`);
   } finally { await g.close(); }
 }

@@ -66,8 +66,8 @@ clips; contract in `context/character-README.md`).
 
 **v1.0**, live at **https://wee.samanthamlee.com**.
 
-- Four example scans: Kitchen, Living Room and Counter (Mip-NeRF 360) and Curled Up
-  Dog (Samantha Lee's own capture), served as SPZ from a scan host (`context/deploy.md`).
+- Four example scans: Record Player Table and Living Room (Samantha Lee's own captures) and
+  Kitchen and Counter (Mip-NeRF 360), served as SPZ from a scan host (`context/deploy.md`).
 - Walk, run, jump and climb, on collision built automatically from the splats
   (`context/collision.md`, `context/climb.md`).
 - The figurine is lit from the scan itself and casts a contact shadow into it

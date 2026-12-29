@@ -25,7 +25,7 @@ colour map embedded. Credited as thanks.
 
 ## The example scans
 
-**Kitchen, Living Room and Counter** are the `kitchen`, `room` and `counter` scenes of the
+**Kitchen and Counter** are the `kitchen` and `counter` scenes of the
 Mip-NeRF 360 dataset:
 
 > Jonathan T. Barron, Ben Mildenhall, Dor Verbin, Pratul P. Srinivasan, Peter Hedman.
@@ -39,12 +39,13 @@ The photos were trained into Gaussian splats by **alexmkwizu**, with
 [msplat](https://github.com/rayanht/msplat) (Apache 2.0) for 7,000 iterations, and
 published in the Hugging Face dataset
 [alexmkwizu/gaussian_training_datasets](https://huggingface.co/datasets/alexmkwizu/gaussian_training_datasets)
-(`tested_outputs/kitchen.ply`, `room.ply`, `counter.ply`). That dataset adds no terms of its
+(`tested_outputs/kitchen.ply`, `counter.ply`). That dataset adds no terms of its
 own: it says each scene "retains the license/terms of its original source". For this site
 they were then cropped to the room and converted to SPZ
 (`scripts/clean-scan.mjs`, `context/deploy.md`).
 
-**Record Player Table** (`record-player-table-crop.spz`) was captured by Samantha Lee, with
+**Record Player Table** (`record-player-table-1m5-crop.spz`) and **Living Room**
+(`sam-living-room-2m-crop.spz`) were captured by Samantha Lee, with
 SpAItial.
 
 ## Type

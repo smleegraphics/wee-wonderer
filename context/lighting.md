@@ -105,6 +105,12 @@ a shadow, so it looks flat and pasted on. The room key light (`ROOM_KEY` in
   brightness without the key, and was about 12% darker in Living Room. Not measured again
   since.)
 
+- **Never from below.** A floor gives back only light that falls on it, so one brighter than the
+  room above it means the scan missed its light: colours stop at white, and ceilings are rarely
+  captured. Our Living Room's pale rug put the key 32° below the horizon (lean 0.16), a hard light
+  under the chin; Kitchen's was 19° below (0.06). A lean to below is mirrored to above. (Leaving
+  the vertical part out instead put the key on the horizon and left the figurine flat.)
+
 **Tried and rejected: the brightest patch.** The first version shone the key from the
 brightest 3% of the view, against its average for the strength. It found bright surfaces,
 not lights: the yellow bulldozer in Kitchen, the countertop under the figurine on Counter
