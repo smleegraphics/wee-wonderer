@@ -11,7 +11,8 @@ import { clipPace } from './clip-pace';
 import { jumpKey, jumpRelease, lastGood, refitBody, resetMotion, setLoadout } from './controller';
 import { MOVE, useMoveSettings } from './movement';
 import { requestScanLight } from '../lighting/scan-light';
-import { loadingViewOn, setUpLoadingView, updateLoading } from '../scan/room';
+import { currentFile, loadingViewOn, setUpLoadingView, updateLoading } from '../scan/room';
+import { scanStart } from '../scan/scans';
 
 const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
 const FADE = 0.18; // seconds: how long one move's clip blends into the next, unless asked otherwise
@@ -196,8 +197,14 @@ export function setMovePace(speed: number): void {
 }
 
 const spawnFeet = new THREE.Vector3();
-/** Put the figurine on the floor at the spawn point and re-frame the camera behind it. */
+/** Put the figurine at the room's start and re-frame the camera behind it. */
 export function resetToSpawn(): void {
+  const placed = q.has('fx') || q.has('fz');
+  const start = placed ? undefined : scanStart(currentFile);
+  if (start && navGrid?.surfaceNear(start.at[0], start.at[2], start.at[1], charH) != null) { // (picked by hand: scan-list.ts)
+    placeFigurine(player.position.fromArray(start.at), true, start.turn);
+    return;
+  }
   // Start on the ground (unless placed with ?fx=&fz=): the spot nearest the scan's centre,
   // at the level the scan's ground is (a room's floor, a table's top), where the figurine
   // fits. Without the level, findSpawn takes the lowest place near the centre with room
@@ -205,13 +212,14 @@ export function resetToSpawn(): void {
   // step up from the worktop. That is kept for when nothing at the ground's level fits.
   // (The walkable cell nearest the centre is not enough: a cell only has room overhead at
   // one point, and Kitchen's nearest is the table under the Lego bulldozer, between its
-  // tracks, where the figurine is boxed in.) A spot in the open, with nothing over it up to the
-  // opening shot's camera, comes before a nearer one under something: Record Player Table's
-  // centre is under its sideboard, which the figurine fits beneath. And a spot the opening
+  // tracks, where the figurine is boxed in.) A spot in the open, with nothing over it at all,
+  // comes before a nearer one under something: Record Player Table's centre is under its
+  // sideboard, which the figurine fits beneath. (Under a ceiling nowhere is open: there, nothing
+  // over it up to the opening shot's camera will do.) And a spot the opening
   // shot can see the figurine at, from some side, past the splats, comes before one it cannot:
   // Living Room's centre is behind floaters the collision leaves out. Where the shot sees none
   // of the spots in the open, the nearest of them is taken, as before.
-  if (q.has('fx') || q.has('fz')) {
+  if (placed) {
     player.position.set(Number(q.get('fx') ?? 0), 0, Number(q.get('fz') ?? 0));
   } else if (collision && charH > 0) {
     const radius = BODY.radius * charH, segLen = Math.max(0.02, charH - 2 * radius);
@@ -226,9 +234,9 @@ export function resetToSpawn(): void {
 }
 
 /** Stand the figurine at `at`, still, on the walkable surface there. `opening` frames the
- *  room's opening shot behind it (a start); without it the follow camera just catches up
+ *  room's opening shot of it (a start), from as near `turn` as sees it; without it the follow camera just catches up
  *  (put back somewhere after losing the ground). */
-export function placeFigurine(at: THREE.Vector3, opening: boolean): void {
+export function placeFigurine(at: THREE.Vector3, opening: boolean, turn = 0): void {
   player.position.copy(at);
   // align with the NavGrid so the reliability layer picks it up cleanly
   const s = navGrid?.surfaceNear(player.position.x, player.position.z, player.position.y, charH) ?? null;
@@ -241,7 +249,7 @@ export function placeFigurine(at: THREE.Vector3, opening: boolean): void {
   figurine.smoothFeetY = player.position.y;
   if (charModel) charModel.position.y = 0;
   figurine.state = 'ground';
-  if (opening) frameOpeningShot();
+  if (opening) frameOpeningShot(turn);
 }
 
 function keyEvent(e: KeyboardEvent, v: 0 | 1): void {

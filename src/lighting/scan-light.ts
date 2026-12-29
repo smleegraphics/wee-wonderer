@@ -243,6 +243,10 @@ function measureRoomKey(faces: ArrayLike<number>[]): Omit<KeyFit, 'gen'> {
   });
   let total = 0, lumSum = 0;
   pass((_r, _g, _b, lum, area) => { dir.addScaledVector(d, lum * area); lumSum += lum * area; total += area; });
+  // A floor only gives back light that falls on it, so one brighter than the room above it (a pale
+  // rug) means the scan missed what lights it: its colours stop at white, and ceilings are rarely
+  // captured. So a lean to below stands for that much light from above, and the key never shines up.
+  dir.y = Math.abs(dir.y);
   const mean = lumSum / total, lean = dir.length() / total / Math.max(mean, 1e-9);
   if (!(lean > 0)) return { dir: dir.set(0, 1, 0), color: color.setRGB(1, 1, 1), mean, lean: 0 }; // dark or even all round: no key
   dir.normalize();

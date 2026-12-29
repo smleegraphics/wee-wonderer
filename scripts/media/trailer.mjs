@@ -15,33 +15,36 @@ import { mkdirSync } from 'node:fs';
 import { FPS, H, W, ffmpeg, needFfmpeg, open, pool } from './capture.mjs';
 
 const OUT = 'media-out/trailer';
-const WALK = 'KeyW', LEFT = 'KeyA';
+const WALK = 'KeyW', RIGHT = 'KeyD';
 
 // Each clip: the scan, the route, and the frames of it that go in the trailer.
 // A route is a list of segments, run in order:
 //   { keys, s, jump? }        hold the keys for s seconds (jump on the first frame), every frame shot
+//   { place, turn }           stand the figurine there, seen from `turn` radians round it (capture.mjs; not shot)
 //   { turn, up? }             turn the camera (mouse pixels), then let it settle (not shot)
 //   { keys, untilOnTop }      hold the keys until a climb has ended standing, and `untilOnTop` frames more
 // Walk, don't run (no ShiftLeft): at a run the figurine's sway and the scan's bumps read as
 // jitter. Aim with --aim: what a turn faces depends on the scan.
+const DECK = 'record-player-table-1m5-crop.spz', LIVING = 'sam-living-room-2m-crop.spz';
 const CLIPS = [
-  { name: 'title', scan: 'kitchen-clean.spz', title: true, frames: [0, 196] },
-  { name: 'kitchen-walk', scan: 'kitchen-clean.spz', frames: [0, 75],         // along the table past the bulldozer
-    route: [{ turn: 600 }, { keys: [WALK], s: 3 }, { keys: [WALK], s: 0.9, jump: true }, { keys: [WALK], s: 2 }] },
-  { name: 'bulldozer', scan: 'kitchen-clean.spz', frames: [12, 127], poster: 110, // climbs on, and stops on top
+  { name: 'title', scan: DECK, title: true, frames: [0, 170] },
+  { name: 'turntable', scan: DECK, frames: [0, 95],                           // hops onto the record player
+    route: [{ place: [-0.3, 2.02, 0.45], turn: 5.3 }, { keys: [], s: 0.4 }, { keys: [WALK], s: 0.4 }, { keys: [WALK], s: 0.8, jump: true }, { keys: [WALK], s: 0.9 }, { keys: [], s: 1 }] },
+  { name: 'speaker', scan: DECK, frames: [0, 130], poster: 118,               // climbs the speaker, under the records
+    route: [{ place: [-0.2, 2.02, 0.8], turn: 4.71 }, { keys: [], s: 0.4 }, { keys: [WALK], s: 0.2 }, { keys: [WALK], s: 0.8, jump: true }, { keys: [WALK], untilOnTop: 6 }, { keys: [], s: 2 }] },
+  { name: 'magazines', scan: LIVING, frames: [0, 105],                        // round the magazines on the coffee table
+    route: [{ place: [-1.0, 1.3, -0.4], turn: 4.71 }, { keys: [], s: 0.4 }, { keys: [RIGHT], s: 2.2 }, { keys: [], s: 1.2 }] },
+  { name: 'sofa', scan: LIVING, frames: [0, 110],                             // along the sofa, past the cushions
+    route: [{ place: [1.4, 1.4, -1.5], turn: 3.4 }, { keys: [], s: 0.4 }, { keys: [WALK], s: 3 }, { keys: [], s: 0.6 }] },
+  { name: 'bulldozer', scan: 'kitchen-crop.spz', frames: [12, 127],           // climbs on, and stops on top
     route: [{ keys: [], s: 0.5 }, { turn: 20 }, { keys: [WALK], s: 0.6 }, { keys: [WALK], s: 0.8, jump: true }, { keys: [WALK], untilOnTop: 6 }, { keys: [], s: 1.5 }] },
-  { name: 'rug-walk', scan: 'livingroom-clean.spz', frames: [0, 140],         // sideways across the rug, past the slippers
-    route: [{ turn: 600 }, { keys: [], s: 0.3 }, { keys: [LEFT], s: 2 }, { keys: [LEFT, WALK], s: 1.5 }, { keys: [LEFT], s: 2 }, { keys: [], s: 0.5 }] },
-  { name: 'houseplant', scan: 'counter-clean.spz', frames: [0, 125],          // onto the pot and up the plant
-    route: [{ keys: [], s: 0.4 }, { keys: [WALK], s: 3 }, { keys: [WALK], s: 0.8, jump: true }, { keys: [WALK], s: 1.2 }] },
-  { name: 'dog-walk', scan: 'Marishka-clean.spz', frames: [0, 179],           // along the dog's back; the camera raised
-    route: [{ turn: 0, up: 50 }, { keys: [LEFT], s: 4.5 }, { keys: [], s: 1.2 }] }, // to see over it (lower, it pulls in close)
 ];
 const FADE = 0.33; // seconds of crossfade between clips
 
 /** Run a route's segments, shooting each frame (`capture`: false for --aim). */
 async function runRoute(g, route, { capture = true, onFrame = null } = {}) {
   for (const seg of route) {
+    if (seg.place) { await g.place(seg.place, seg.turn); continue; }
     if (seg.turn !== undefined) { await g.turn(seg.turn, seg.up ?? 0); continue; }
     if (seg.untilOnTop !== undefined) {
       let climbed = false, after = 0;

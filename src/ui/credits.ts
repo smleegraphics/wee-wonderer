@@ -23,11 +23,11 @@ const CREDITS: Credit[] = [
   { what: named('skeleton'), who: [{ text: 'KayKit Skeletons', href: 'https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0' }, ' by Kay Lousberg, ', CC0] },
   { what: named('mini'), who: [{ text: 'Mini Characters', href: 'https://kenney.nl/assets/mini-characters' }, ' by Kenney, ', CC0] },
   {
-    what: 'Kitchen, Living Room and Counter',
+    what: 'Kitchen and Counter',
     who: ['From the ', { text: 'Mip-NeRF 360', href: 'https://jonbarron.info/mipnerf360/' }, ' dataset by Barron, Mildenhall, Verbin, Srinivasan and Hedman (Google), ', CC_BY],
     note: ['Trained into splats with msplat by ', { text: 'alexmkwizu', href: 'https://huggingface.co/datasets/alexmkwizu/gaussian_training_datasets' }, ', then cleaned and converted for this site'],
   },
-  { what: 'Record Player Table', who: ['Captured by Samantha Lee, with SpAItial'] },
+  { what: 'Record Player Table and Living Room', who: ['Captured by Samantha Lee, with SpAItial'] },
   { what: 'Type', who: ['Pixelify Sans and Patrick Hand SC, ', { text: 'SIL Open Font License', href: 'https://openfontlicense.org' }] },
   { what: 'Built with', who: [{ text: 'three.js', href: 'https://threejs.org' }] },
 ];

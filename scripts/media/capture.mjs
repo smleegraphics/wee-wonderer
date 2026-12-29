@@ -7,6 +7,7 @@
 import { chromium } from 'playwright';
 import { mkdirSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { APP_URL } from '../app-url.mjs';
 
 export const FPS = 30;
 export const W = 1920, H = 1080;
@@ -37,7 +38,7 @@ export async function open(scan, { outDir, params = '', title = false } = {}) {
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   if (!title) await page.addInitScript(() => localStorage.setItem('ww.titleSeen', '1'));
   page.on('pageerror', (e) => console.log(`[${scan}] page error:`, e.message));
-  await page.goto(`http://localhost:5173/?scan=${scan}&tel=1${params}`, { waitUntil: 'load', timeout: 60000 });
+  await page.goto(`${APP_URL}/?scan=${scan}&tel=1${params}`, { waitUntil: 'load', timeout: 60000 });
   if (outDir) { rmSync(outDir, { recursive: true, force: true }); mkdirSync(outDir, { recursive: true }); }
   let n = 0;
   const step = (keys, seconds, jump = false) => page.evaluate(([k, s, j]) => window.__step(k, s, j), [keys, seconds, jump]);
@@ -72,6 +73,16 @@ export async function open(scan, { outDir, params = '', title = false } = {}) {
       await page.mouse.down();
       for (let i = 1; i <= 12; i++) await page.mouse.move(W / 2 + (dx * i) / 12, H / 2 + (dy * i) / 12);
       await page.mouse.up();
+      await s.play([], TURN_SETTLE, { capture: false });
+    },
+    /** Stand the figurine at `at` (room coordinates; it drops to the walkable surface there), seen
+     *  from `turn` radians round it, the way a room's start is set (`start`, scan-list.ts): for a
+     *  clip that opens somewhere other than the room's start. */
+    async place(at, turn) {
+      await page.evaluate(async ([at, turn]) => {
+        const { placeFigurine } = await import('/src/figurine/character.ts'), { player } = await import('/src/app.ts');
+        placeFigurine(player.position.fromArray(at), true, turn);
+      }, [at, turn]);
       await s.play([], TURN_SETTLE, { capture: false });
     },
     /** Zoom the follow camera with the mouse wheel (negative: in), then let it settle. */

@@ -160,9 +160,9 @@ export interface Collision {
    *  a floorless scan), never the phantom backstop plane, where the capsule fits.
    *  With `level`, only surfaces within `band` of that height count, and nothing is
    *  written unless such a spot is found. Writes {x,y,z} to `out`; true if it found a
-   *  spot on real geometry where the capsule fits. A spot with `open` clear above its feet
-   *  (in the open, not under a table) is taken before a nearer one under something, and of
-   *  those one `seen` accepts (the opening shot can see it) before one it does not. */
+   *  spot on real geometry where the capsule fits. A spot with nothing above it
+   *  is taken before one with only `open` clear above its feet (under a ceiling), that before a
+   *  nearer one under something, and of those one `seen` accepts (the opening shot can see it) before one it does not. */
   findSpawn(radius: number, segLength: number, out: THREE.Vector3, level?: number, band?: number, open?: number, seen?: (x: number, y: number, z: number) => boolean): boolean;
   /** Build the walkable NavGrid — the reliable, hole-filled ground the controller
    *  stands on and is confined to. */
@@ -320,7 +320,8 @@ export class MeshCollision implements Collision {
     // real-geometry spot (even if cramped), then a clear plane spot, then origin.
     let realFallbackY = NaN, realX = 0, realZ = 0;
     let unseenY = NaN, unseenX = 0, unseenZ = 0;    // the nearest clear spot in the open that `seen` turned down
-    let coveredY = NaN, coveredX = 0, coveredZ = 0; // the nearest clear spot with something over it (under a table)
+    let roofedY = NaN, roofedX = 0, roofedZ = 0;    // the nearest the shot sees with something higher up over it: a ceiling, or a table too tall for `open` to notice
+    let coveredY = NaN, coveredX = 0, coveredZ = 0; // the nearest clear spot with something close over it (under a table)
     let planeFallbackY = NaN, planeX = 0, planeZ = 0;
     for (let ring = 0; ring * step <= maxR + step; ring++) {
       const r = ring * step;
@@ -334,14 +335,18 @@ export class MeshCollision implements Collision {
         const clear = this.isClearSpawn(x, sy, z, radius, segLength, capH);
         if (!onPlane) {
           if (clear && this.hasHeadroom(x, sy, z, open)) { // clear spot on real geometry, in the open
-            if (!seen || seen(x, sy, z)) { out.set(x, sy, z); return true; } // ideal: and the opening shot sees it
-            if (Number.isNaN(unseenY)) { unseenY = sy; unseenX = x; unseenZ = z; }
+            const sky = this.hasHeadroom(x, sy, z, Infinity);
+            if ((sky || Number.isNaN(roofedY)) && (!seen || seen(x, sy, z))) {
+              if (sky) { out.set(x, sy, z); return true; } // ideal: nothing over it at all, and the opening shot sees it
+              roofedY = sy; roofedX = x; roofedZ = z;
+            } else if (Number.isNaN(unseenY)) { unseenY = sy; unseenX = x; unseenZ = z; }
           }
           if (clear && Number.isNaN(coveredY)) { coveredY = sy; coveredX = x; coveredZ = z; }
           if (Number.isNaN(realFallbackY)) { realFallbackY = sy; realX = x; realZ = z; }
         } else if (clear && Number.isNaN(planeFallbackY)) { planeFallbackY = sy; planeX = x; planeZ = z; }
       }
     }
+    if (!Number.isNaN(roofedY)) { out.set(roofedX, roofedY, roofedZ); return true; }     // under a ceiling everywhere
     if (!Number.isNaN(unseenY)) { out.set(unseenX, unseenY, unseenZ); return true; }     // in the open, but nowhere the shot sees
     if (!Number.isNaN(coveredY)) { out.set(coveredX, coveredY, coveredZ); return true; } // clear, but nowhere in the open
     if (!Number.isNaN(level)) return false;                                        // nowhere at that level: the caller decides
