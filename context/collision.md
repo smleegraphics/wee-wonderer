@@ -322,10 +322,13 @@ which is where the scan's opacity peaks near the ground's row.
 
 **Starting (`resetToSpawn`).** The figurine starts at the spot nearest the scan's
 centre that is at the ground's height (`VoxelSurface.groundY`, within a step) and where
-its whole capsule fits: `findSpawn` with a level. A spot in the open, with nothing over it
-up to the opening shot's camera (`CAM_START_HEIGHT`, 2.6 body heights), comes before a
-nearer one under something, so the opening shot sees the figurine: Record Player Table's
-nearest spot was under its sideboard. Of the spots in the open, one the opening shot can
+its whole capsule fits: `findSpawn` with a level. A spot in the open, with nothing over it at
+all, comes before a nearer one under something. (Only up to the opening shot's camera, 2.6 body
+heights, was looked at before, so a spot under furniture taller than that passed: Record Player
+Table started under its sideboard when drawn at full size.) Under a ceiling nowhere is open to
+the top: there, one clear up to the camera (`CAM_START_HEIGHT`) is taken. A scan in the list can
+instead have its start picked by hand (`start`, scan-list.ts): Record Player Table starts on the
+sideboard, by the record player. Of the spots in the open, one the opening shot can
 see the figurine at past the splats (`openingSees`, context/climb.md, "Follow camera")
 comes before one it cannot. Where nothing at that level is in the open, the
 nearest covered spot is taken, as before; no other room's start moved. A start chosen
@@ -537,6 +540,14 @@ to about 0.6 tightens Playroom a lot but thins faint surfaces on cleaner scans
 Both matter: unseeded, the mesh differed every load; without yaw alignment the
 axis-sliced panel fill broke. The offline cleaner calls the same function (through Vite),
 so a file cleaned offline and the same file imported are levelled the same way.
+
+**Which way up a file is, is measured** (`isUpsideDown`). Most files store up as -Y and some as +Y,
+and nothing in them says which; every scan used to be flipped, so SpAItial's `.ply` export (up is
++Y) came in upside down, the figurine on the underside of the rug. Things stand on a room's main
+surface: of the splats off it, 55% (Counter) to over 99% are above it in the 11 upright scans
+measured, 1% in the upside-down one. A scan with over two thirds below is turned over. (The
+height of the median splat does not tell: Kitchen and Counter, scanned from a table down, read
+as upside down by it.)
 
 **The floor search must find the floor whatever splats it is given.** It tries planes
 through three points and keeps the one most points lie on. Drawn from anywhere, all three

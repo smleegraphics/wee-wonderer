@@ -36,7 +36,7 @@ gitignored. To run locally:
 1. Put a Gaussian-splat `.ply` in `scans/` (standard 3DGS format — a Scaniverse
    or Luma export, or a pretrained scene). The dev server serves it at `/scans/`.
 2. Open `http://localhost:5173/?scan=yourscan.ply`, or add it to `SCANS` in `src/scan/scan-list.ts`.
-   The default is `kitchen-clean.spz`.
+   The default is `record-player-table-1m5-crop.spz`.
 
 Which scans ship publicly, and why, is in [`CLAUDE.md`](./CLAUDE.md) ("Which scans
 ship"); how they are hosted is in [`context/deploy.md`](./context/deploy.md).
@@ -66,8 +66,8 @@ clips; contract in `context/character-README.md`).
 
 **v1.0**, live at **https://wee.samanthamlee.com**.
 
-- Four example scans: Kitchen, Living Room and Counter (Mip-NeRF 360) and Curled Up
-  Dog (Samantha Lee's own capture), served as SPZ from a scan host (`context/deploy.md`).
+- Four example scans: Record Player Table and Living Room (Samantha Lee's own captures) and
+  Kitchen and Counter (Mip-NeRF 360), served as SPZ from a scan host (`context/deploy.md`).
 - Walk, run, jump and climb, on collision built automatically from the splats
   (`context/collision.md`, `context/climb.md`).
 - The figurine is lit from the scan itself and casts a contact shadow into it

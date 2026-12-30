@@ -8,7 +8,7 @@
 //   node scripts/collisioncheck.mjs --with fit=1 [...] try a setting: adds it to the page's address (the collision settings can
 //                                                      all be given there: VOXEL_OPTS in src/collision/room-collision.ts). Compared, never saved.
 //
-// With no scans named, the four demo rooms and Marishka. Collision is seeded, so the numbers repeat
+// With no scans named, the shipped rooms and the three kept for the checks. Collision is seeded, so the numbers repeat
 // exactly from run to run: any change is a change in the code or its settings.
 //
 // Before any room, the measuring itself is checked: it is run on a small made-up room
@@ -25,7 +25,7 @@ const args = process.argv.slice(2), save = args.includes('--save');
 const trial = args.flatMap((a, i) => (args[i - 1] === '--with' ? [a] : [])); // settings to try, as key=value
 if (save && trial.length) { console.log('--save and --with do not go together: a trial is not the baseline'); process.exit(1); }
 const named = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--with');
-const scans = named.length ? named : ['livingroom-crop.spz', 'counter-crop.spz', 'kitchen-crop.spz', 'room2.ply', 'Marishka-clean.spz']; // (Marishka: a dog on a blanket. Nothing in it is flat or hard-edged, which is what the rooms cannot test)
+const scans = named.length ? named : ['record-player-table-1m5-crop.spz', 'sam-living-room-2m-crop.spz', 'livingroom-crop.spz', 'counter-crop.spz', 'kitchen-crop.spz', 'room2.ply', 'Marishka-clean.spz']; // (Marishka: a dog on a blanket. Nothing in it is flat or hard-edged, which is what the rooms cannot test)
 
 // What is shown, and what is guarded: `worse` is the direction that is a regression, and
 // `slack` how far a number may move that way before it counts (shares are 0..1; offsets are voxels).

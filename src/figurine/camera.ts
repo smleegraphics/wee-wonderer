@@ -97,14 +97,14 @@ function showView(): void {
 
 /** Frame the figurine from scratch (resetToSpawn): the arm at full length, the pivot on
  *  the figurine, and the camera at the opening shot. */
-export function frameOpeningShot(): void {
+export function frameOpeningShot(from = 0): void {
   camPull = 1; camSwinging = false;
   orbit.target.set(player.position.x, player.position.y + charH * CAM_PIVOT, player.position.z);
   // The opening shot, turned to a side of the figurine with a clear view of it. From a
   // fixed side, a room with something solid there (Living Room) opened with the camera
   // pulled in as close as it goes, filling the screen with the figurine's face. The
   // figurine turns with the shot, so every room opens on the same framing.
-  const { turn } = openingView(orbit.target);
+  const { turn } = openingView(orbit.target, from);
   player.rotation.y = turn;
   orbitCamera.position.copy(CAM_START).applyAxisAngle(WORLD_UP, turn).multiplyScalar(charH).add(orbit.target);
   orbit.update();
@@ -120,17 +120,17 @@ const SIGHT_AT = [0.25, 0.55, 0.85]; // where the shot's sight lines end on the 
 const sightCam = new THREE.Vector3(), sightTo = new THREE.Vector3(), sightBack = new THREE.Vector3(), sightPivot = new THREE.Vector3();
 
 /** How far to turn the opening shot about the figurine, pivot at `pivot`, and how much of the
- *  figurine it then sees (0 to 1). The side nearest the unturned one whose arm meets no
+ *  figurine it then sees (0 to 1). The side nearest `from` whose arm meets no
  *  collision and sees enough of the figurine past the splats; failing that, of the sides
  *  clear of the collision the one that sees the most; failing that, the one that sees
- *  furthest. Unturned when there is no collision yet to test against. */
-export function openingView(pivot: THREE.Vector3): { turn: number; sees: number } {
-  if (!collision) return { turn: 0, sees: 1 };
+ *  furthest. `from` when there is no collision yet to test against. */
+export function openingView(pivot: THREE.Vector3, from = 0): { turn: number; sees: number } {
+  if (!collision) return { turn: from, sees: 1 };
   const len = CAM_START.length() * charH, step = (Math.PI * 2) / CAM_START_TURNS;
   const splats = sightReady(), feetY = pivot.y - charH * CAM_PIVOT, body = BODY.radius * charH;
-  let best = 0, bestSees = 0, bestRank = -1;
+  let best = from, bestSees = 0, bestRank = -1;
   for (let i = 0; i < CAM_START_TURNS; i++) {
-    const turn = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * step; // 0, +1, -1, +2, -2 … steps: nearest the unturned shot first
+    const turn = from + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * step; // 0, +1, -1, +2, -2 … steps: nearest `from` first
     camDir.copy(CAM_START).applyAxisAngle(WORLD_UP, turn).normalize();
     const clear = collision.rayDistance(pivot, camDir, len);
     let sees = 0;

@@ -34,7 +34,7 @@ export function robustFit(pos: THREE.BufferAttribute): { center: THREE.Vector3; 
   return { center: new THREE.Vector3(cx, cy, cz), radius: d[Math.floor(d.length * 0.9)] || 1 };
 }
 
-// The floor search (ransacFloorNormal). Each try is a plane through three points; the try
+// The floor search (ransacFloor). Each try is a plane through three points; the try
 // can only find the floor if all three are on it. Drawn from anywhere in the room, that
 // is (floor share)³: with the floor 7% of a scan's splats (an AI-generated living room),
 // 500 tries missed it for 5 seeds in 20 and settled on a plane 24-31° off it. So the
@@ -55,9 +55,15 @@ const CANDIDATES = 8;        // the tries' best planes kept to refit and compare
 const SPREAD_MIN = Math.sin(THREE.MathUtils.degToRad(13)) ** 2; // a try's two edges must open at least this wide (as sin²) to tilt a plane
 const SAME_PLANE = THREE.MathUtils.degToRad(3); // two tries this close in tilt (and within a band in height) found one plane
 
-/** RANSAC: up-normal of the largest near-horizontal plane (within `maxTiltDeg` of +Y), refitted
- *  to all of its points. */
-function ransacFloorNormal(P: THREE.Vector3[], r: number, rng: () => number, maxTiltDeg = 35): THREE.Vector3 {
+// Which way up a scan is. Files come either way (most store up as -Y, some as +Y), and nothing
+// in one says which. But things stand on a room's main surface: of the 12 scans measured, every
+// upright one has more above it than below (Counter the closest, 55% of what is off the surface),
+// and one stored the other way has 1% above and 74% below.
+const HANGS_MIN = 2 / 3; // turn a scan over when at least this share of what is off its main surface is below it
+
+/** RANSAC: the largest near-horizontal plane (within `maxTiltDeg` of +Y), refitted to all of its
+ *  points: its up-normal, and its height along that (null when there is none). */
+function ransacFloor(P: THREE.Vector3[], r: number, rng: () => number, maxTiltDeg = 35): { n: THREE.Vector3; off: number } | null {
   const thresh = r * PLANE_BAND, near = r * NEAR;
   const minCos = Math.cos(THREE.MathUtils.degToRad(maxTiltDeg));
   // the points by cell of a grid `near` wide, to draw a point's neighbours from
@@ -103,7 +109,7 @@ function ransacFloorNormal(P: THREE.Vector3[], r: number, rng: () => number, max
     if (found.length < CANDIDATES) found.push({ n: nrm.clone(), off: d, count });
     else { const least = found.reduce((m, f) => (f.count < m.count ? f : m)); if (count > least.count) { least.n.copy(nrm); least.off = d; least.count = count; } }
   }
-  if (!found.length) return new THREE.Vector3(0, 1, 0); // no try was near-horizontal: the file's own up
+  if (!found.length) return null; // no try was near-horizontal
   let best = found[0], bestCount = -1;
   for (const f of found) {
     refitPlane(P, f, thresh);
@@ -114,7 +120,17 @@ function ransacFloorNormal(P: THREE.Vector3[], r: number, rng: () => number, max
     for (const q of P) if (Math.abs(f.n.dot(q) - f.off) < thresh) count++;
     if (count > bestCount) { bestCount = count; best = f; }
   }
-  return best.n;
+  return best;
+}
+
+/** Is the levelled scan upside down: does most of it hang below its main surface? */
+function isUpsideDown(P: THREE.Vector3[], floor: { n: THREE.Vector3; off: number }, r: number): boolean {
+  let above = 0, below = 0;
+  for (const p of P) {
+    const h = floor.n.dot(p) - floor.off;
+    if (h > r * PLANE_BAND) above++; else if (h < -r * PLANE_BAND) below++;
+  }
+  return below > HANGS_MIN * (above + below);
 }
 
 /** Three points close together fix a plane's tilt only to a few degrees: refit it to all of its
@@ -194,7 +210,7 @@ export interface ScanOrientation {
  * Compute a scan's leveling transform. `roughFlipXDeg` gives the floor a first
  * flip toward the ground (splat exports are commonly Y-flipped) so the RANSAC
  * horizontal constraint has something to lock onto; RANSAC then does the precise
- * leveling.
+ * leveling, and a scan that was not Y-flipped is turned back over (isUpsideDown).
  */
 export function orientScan(pos: THREE.BufferAttribute, roughFlipXDeg = 180): ScanOrientation {
   const fit = robustFit(pos);
@@ -206,8 +222,10 @@ export function orientScan(pos: THREE.BufferAttribute, roughFlipXDeg = 180): Sca
     S.push(new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)).sub(fit.center).applyQuaternion(rough));
 
   const rng = mulberry32(0x9e3779b9); // fixed seed → deterministic orientation
-  const normal = ransacFloorNormal(S, fit.radius, rng);
+  const floor = ransacFloor(S, fit.radius, rng);
+  const normal = floor?.n ?? UP; // (no floor found: the file's own up)
   const fix = new THREE.Quaternion().setFromUnitVectors(normal, UP);
+  if (floor && isUpsideDown(S, floor, fit.radius)) fix.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI)); // the first flip was the wrong way: over again
 
   // level the sample, then find + apply the yaw that squares walls to the axes.
   // (yaw is about +Y so it leaves the floor height unchanged.)

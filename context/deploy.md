@@ -28,6 +28,7 @@ purpose:** their addresses are not allowed, and they do not need scans. Do not w
 |---|---|
 | Kitchen, Living Room, Counter | Mip-NeRF 360's `kitchen`, `room`, `counter` (CC BY 4.0), trained with msplat by alexmkwizu: `https://huggingface.co/datasets/alexmkwizu/gaussian_training_datasets/resolve/main/tested_outputs/{kitchen,room,counter}.ply`, downloaded 2026-09-20 |
 | Record Player Table | Samantha Lee's own capture, made with SpAItial (`Cozy_room_with_music_and_plants.spz`, exported from SpAItial on 2026-10-27) |
+| Living Room (`sam-living-room-*`) | Samantha Lee's own capture, made with SpAItial (`Cozy_living_room_with_modern_decor.ply`, exported 2026-12-29). Took the place of Mip-NeRF 360's `room`, now unlisted |
 | Curled Up Dog (no longer shipped) | Samantha Lee's own capture |
 | Playroom (unlisted) | Deep Blending's `playroom` from `huggingface.co/datasets/Voxel51/gaussian_splatting` (`FO_dataset/playroom/point_cloud/iteration_30000/point_cloud.ply`); licence unstated, so never shipped |
 
@@ -44,6 +45,17 @@ node scripts/clean-scan.mjs scans/<name>.ply scans/<name>-crop.ply
 npx -y @playcanvas/splat-transform@3.8.0 scans/<name>-crop.ply scans/<name>-crop.spz
 ```
 
+A scan of several million splats is thinned in between (a few minutes for 7 million), and the count
+goes in its name (`-1m5-`, `-2m-`):
+
+```bash
+npx -y @playcanvas/splat-transform@3.8.0 scans/<name>-crop.ply --decimate-adaptive 2000000 scans/<name>-2m-crop.ply
+```
+
+On Sam's machine (1440 × 900 at ratio 2, walking), thinning took Record Player Table from 29.5 to
+16.6 ms a frame and our Living Room from 50.9 to 20.4 ms (Kitchen: 16.6). Fine texture (wood grain)
+goes a little soft; side by side, little else shows.
+
 That writes SPZ version 4 (zstd). Measured file sizes, `.ply` → `.spz`:
 
 | Scan | Size |
@@ -51,7 +63,8 @@ That writes SPZ version 4 (zstd). Measured file sizes, `.ply` → `.spz`:
 | Kitchen | 75.5 → 5.6 MB (the floater-stripped `kitchen-clean`: 40.3 → 3.1 MB) |
 | Living Room | 68.5 → 4.5 MB (`-clean`: 33.4 → 2.2 MB) |
 | Counter | 59.1 → 4.2 MB (`-clean`: 30.7 → 2.3 MB) |
-| Record Player Table | 238.0 → 63.9 MB (4.25 million splats, about fifteen times the others; `-clean`: 39.4 MB) |
+| Record Player Table | 238.0 → 63.9 MB (4.25 million splats, about fifteen times the others; `-clean`: 39.4 MB); thinned to 1.5 million: 22.9 MB |
+| Living Room, our own | 396.4 → 108.6 MB (7.08 million splats); thinned to 2 million: 31.0 MB |
 | Curled Up Dog (no longer shipped) | 30.9 → 2.8 MB (`Marishka-clean`) |
 
 Unpacking in the worker went from about 500 ms to about 45 ms. They look the same as the `.ply` side by side. SPZ rounds positions (by at most

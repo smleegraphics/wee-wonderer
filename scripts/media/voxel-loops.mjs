@@ -1,25 +1,28 @@
-// Looping clips of the voxel overlays for the write-up (CLAUDE.md, "Making media"), made by
+// Looping clips of the voxel overlays, and a still of the collision mesh, for the write-up (CLAUDE.md, "Making media"), made by
 // moving the Debug card's overlay sliders a frame at a time. Needs the dev server and ffmpeg.
 //
-//   node scripts/media/voxel-loops.mjs [density|cleanup]   (both, if neither is named)
+//   node scripts/media/voxel-loops.mjs [density|cleanup|wireframe]   (all, if none is named)
 //
 // density: the bulldozer in Kitchen; the threshold sweeps down from the densest voxel to the
 //          isovalue, so voxels grow in densest first.
 // cleanup: the Kitchen table, cubes only; what cleanup removes (orange) shrinks away, then what
 //          it fills in (purple) grows, each stage labelled and held long enough to read.
-// Writes media-out/voxel-density.mp4 and media-out/voxel-cleanup.mp4 (and their frames).
+// wireframe: the finished collision mesh drawn over the scan, from the density clip's view.
+// Writes media-out/voxel-density.mp4, voxel-cleanup.mp4 (and their frames) and mesh-wireframe.jpg.
 
 import { mkdirSync } from 'node:fs';
-import { encodeLoop, FPS, needFfmpeg, open, pool } from './capture.mjs';
+import { encodeLoop, ffmpeg, FPS, needFfmpeg, open, pool } from './capture.mjs';
 
 const OUT = 'media-out';
+const SCAN = 'kitchen-crop.spz'; // the Kitchen the game ships, whole: the older kitchen-clean has holes in it
+const BULLDOZER_TURN = -100;     // the follow camera's turn that puts the bulldozer and the solid wall behind the figurine
 const ease = (t) => t * t * (3 - 2 * t);
 
 async function density() {
-  const g = await open('kitchen-clean.spz', { outDir: `${OUT}/voxel-density` });
+  const g = await open(SCAN, { outDir: `${OUT}/voxel-density` });
   try {
     await g.ready(); await g.pause();
-    await g.turn(20); // the follow camera's view of the bulldozer, as in the trailer
+    await g.turn(BULLDOZER_TURN);
     const built = g.console('voxel overlays');
     await g.toggle('Density voxels');
     const densest = Math.ceil(Number(/densest ([0-9.]+)/.exec(await built)[1]));
@@ -51,7 +54,7 @@ const STAGES = [
 const LABEL_FADE = 6; // frames a label takes to give way to the next
 
 async function cleanup() {
-  const g = await open('kitchen-clean.spz', { outDir: `${OUT}/voxel-cleanup`, params: '&meshonly=1&az=2.4&el=0.7&dist=0.7&cx=0&cy=0.35&cz=-0.3' });
+  const g = await open(SCAN, { outDir: `${OUT}/voxel-cleanup`, params: '&meshonly=1&az=2.4&el=0.7&dist=0.75&cx=0.3&cy=0.3&cz=0' });
   try {
     await g.ready(); await g.pause();
     const built = g.console('voxel overlays');
@@ -73,6 +76,18 @@ async function cleanup() {
     }
     encodeLoop(`${OUT}/voxel-cleanup`, g.frames(), `${OUT}/voxel-cleanup.mp4`);
     console.log(`cleanup: ${g.frames()} frames`);
+  } finally { await g.close(); }
+}
+
+async function wireframe() {
+  const g = await open(SCAN, { outDir: `${OUT}/mesh-wireframe` });
+  try {
+    await g.ready(); await g.pause();
+    await g.turn(BULLDOZER_TURN);
+    await g.hideUI();
+    await g.page.keyboard.press('KeyV');
+    await g.play([], 1 / FPS);
+    ffmpeg(['-i', `${OUT}/mesh-wireframe/00000.jpg`, '-vf', 'scale=1600:-2:flags=lanczos', '-q:v', '3', `${OUT}/mesh-wireframe.jpg`]);
   } finally { await g.close(); }
 }
 
@@ -104,7 +119,7 @@ function showLabel(page, s, alpha) {
 needFfmpeg();
 mkdirSync(OUT, { recursive: true });
 const named = process.argv.slice(2);
-const jobs = { density, cleanup };
+const jobs = { density, cleanup, wireframe };
 const which = named.length ? named : Object.keys(jobs);
-for (const w of which) if (!jobs[w]) { console.error(`no clip "${w}": density, cleanup`); process.exit(1); }
+for (const w of which) if (!jobs[w]) { console.error(`no clip "${w}": ${Object.keys(jobs).join(', ')}`); process.exit(1); }
 await pool(which.map((w) => jobs[w]));
