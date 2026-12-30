@@ -172,8 +172,8 @@ dev server, the scans, and ffmpeg. What is published lives in `docs/media/`.
   route, longest length), each cut to where the figurine is moving. `--clip <a,b>` captures
   some again, `--cut` only cuts.
   `--aim <scan> '<route>' <turns>` tries camera turns and reports which reach a climb.
-- `node scripts/media/voxel-loops.mjs [density|cleanup]`: the two voxel loops, made by
-  stepping the Debug card's overlay sliders a frame at a time.
+- `node scripts/media/voxel-loops.mjs [density|cleanup|wireframe]`: the two voxel loops, made by
+  stepping the Debug card's overlay sliders a frame at a time, and the still of the collision mesh.
 - `node scripts/media/bvh-diagram.mjs [seed]`: the BVH diagram (SVG).
 - `capture.mjs` holds what they share: frame-by-frame capture through `__step`, so a
   video plays smoothly however slow the capture, and a route gives the same frames each run.
