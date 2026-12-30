@@ -168,8 +168,9 @@ Videos and pictures of the game for a write-up (the project page's trailer, its 
 clips and diagram) are made by `scripts/media/`, into the gitignored `media-out/`. Needs the
 dev server, the scans, and ffmpeg. What is published lives in `docs/media/`.
 
-- `node scripts/media/trailer.mjs`: the trailer, from six clips listed as data (scan,
-  route, the frames used). `--clip <name>` captures one again, `--cut` only cuts.
+- `node scripts/media/trailer.mjs`: the trailer, from clips listed as data (scan,
+  route, longest length), each cut to where the figurine is moving. `--clip <a,b>` captures
+  some again, `--cut` only cuts.
   `--aim <scan> '<route>' <turns>` tries camera turns and reports which reach a climb.
 - `node scripts/media/voxel-loops.mjs [density|cleanup]`: the two voxel loops, made by
   stepping the Debug card's overlay sliders a frame at a time.
